@@ -1,69 +1,149 @@
-import Image from "next/image";
+"use client";
+
+import { useState } from "react";
 
 export default function Home() {
+  const [users, setUsers] = useState("100");
+  const [storage, setStorage] = useState("50");
+  const [dataOut, setDataOut] = useState("20");
+  const [osControl, setOsControl] = useState("no");
+  const [campus, setCampus] = useState("no");
+  const [message, setMessage] = useState("");
+  const [trafficCurve] = useState<number[]>([
+    20, 15, 10, 10, 15, 30, 80, 150, 220, 260, 240, 200,
+    180, 210, 230, 250, 220, 190, 160, 140, 120, 90, 60, 40,
+  ]);
+  const [result, setResult] = useState<any>(null);
+
+  async function handleSubmit(e: React.SyntheticEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setMessage("Calculating...");
+    try {
+      const res = await fetch("/api/estimate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          users: Number(users),
+          storageGb: Number(storage),
+          dataOutGb: Number(dataOut),
+          needsOsControl: osControl === "yes",
+          dataOnCampus: campus === "yes",
+          trafficCurve,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setMessage(data.error || "Something went wrong.");
+        return;
+      }
+      setResult(data);
+      setMessage("Estimate ready!");
+    } catch {
+      setMessage("Could not connect to /api/estimate.");
+    }
+  }
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+    <main style={{ maxWidth: "700px", margin: "40px auto", padding: "20px", fontFamily: "sans-serif" }}>
+      <h1>CloudWise — Cost & Model Advisor</h1>
+
+      <form onSubmit={handleSubmit} style={{ display: "grid", gap: "12px", marginTop: "20px" }}>
+        <label>
+          Number of Users:
+          <input
+            type="number"
+            value={users}
+            onChange={(e) => setUsers(e.target.value)}
+            style={{ marginLeft: "10px", padding: "6px" }}
+          />
+        </label>
+
+        <label>
+          Storage (GB):
+          <input
+            type="number"
+            value={storage}
+            onChange={(e) => setStorage(e.target.value)}
+            style={{ marginLeft: "10px", padding: "6px" }}
+          />
+        </label>
+
+        <label>
+          Data Transfer Out (GB):
+          <input
+            type="number"
+            value={dataOut}
+            onChange={(e) => setDataOut(e.target.value)}
+            style={{ marginLeft: "10px", padding: "6px" }}
+          />
+        </label>
+
+        <label>
+          OS-level control needed?
+          <select
+            value={osControl}
+            onChange={(e) => setOsControl(e.target.value)}
+            style={{ marginLeft: "10px", padding: "6px" }}
+          >
+            <option value="no">No</option>
+            <option value="yes">Yes</option>
+          </select>
+        </label>
+
+        <label>
+          Must data stay on campus?
+          <select
+            value={campus}
+            onChange={(e) => setCampus(e.target.value)}
+            style={{ marginLeft: "10px", padding: "6px" }}
+          >
+            <option value="no">No</option>
+            <option value="yes">Yes</option>
+          </select>
+        </label>
+
+        <button
+          type="submit"
+          style={{ padding: "10px 16px", cursor: "pointer", fontWeight: "bold", marginTop: "8px" }}
+        >
+          Calculate Estimate
+        </button>
+      </form>
+
+      {message && <p style={{ marginTop: "16px", fontWeight: "bold" }}>{message}</p>}
+
+      {result?.recommendation && (
+        <div style={{ marginTop: "20px", padding: "16px", border: "1px solid #ccc", borderRadius: "8px" }}>
+          <h2>Recommendation</h2>
+          <p>
+            <strong>Service Model:</strong> {result.recommendation.serviceModel} — {result.recommendation.serviceReason}
           </p>
+          <p>
+            <strong>Deployment Model:</strong> {result.recommendation.deploymentModel} — {result.recommendation.deploymentReason}
+          </p>
+
+          <h3 style={{ marginTop: "12px" }}>Monthly Cost Comparison (₹)</h3>
+          <ul>
+            <h3 style={{ marginTop: "16px" }}>Elasticity Simulator (24-Hour Scaling — IaaS VM Medium)</h3>
+<p><strong>Peak RPS:</strong> {result.elasticity.iaas.peakRps} req/s</p>
+<p><strong>Fixed Peak Instances:</strong> {result.elasticity.iaas.fixedPeakInstances}</p>
+<p><strong>Over-Provisioning Waste:</strong> {result.elasticity.iaas.overProvisionWastePct}%</p>
+<p><strong>Money Saved by Scaling (Monthly):</strong> ₹{result.elasticity.iaas.moneySavedByScaling.toLocaleString("en-IN")}</p>
+<p>
+  <strong>SLA Breach Hours (1-hr scale-up delay):</strong>{" "}
+  {result.elasticity.iaas.slaBreachHours.length > 0
+    ? result.elasticity.iaas.slaBreachHours.map((h: number) => `${h}:00`).join(", ")
+    : "None"}
+</p>
+
+            {Object.values(result.monthlyComparison).map((item: any) => (
+              <li key={item.label}>
+                <strong>{item.label}:</strong> ₹{item.total.toLocaleString("en-IN")} (Compute: ₹{item.compute}, Storage: ₹{item.storage}, Transfer: ₹{item.transfer})
+              </li>
+            ))}
+          </ul>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+      )}
+    </main>
   );
 }
